@@ -126,12 +126,16 @@ def _check_config(config: ServerConfig) -> Dict[str, Any]:
             "Set ATLAS_GATEWAY_URL to .../atlas/api/atlas/ without a trailing /v2."
         )
 
-    if not config.atlas_user or not config.atlas_password:
+    has_knox = bool(config.knox_token or config.knox_cookie)
+    if not has_knox and (not config.atlas_user or not config.atlas_password):
         return _check(
             "config",
             "failed",
-            "ATLAS_USER and ATLAS_PASS must be set for Basic Auth.",
-            recommendation="Export both variables or add them to your MCP server env block.",
+            "Set KNOX_TOKEN/KNOX_COOKIE (cdp-proxy-token) or ATLAS_USER and ATLAS_PASS.",
+            recommendation=(
+                "Token topology: ATLAS_GATEWAY_URL=.../cdp-proxy-token/atlas/api/atlas/ and KNOX_TOKEN=<jwt>. "
+                "Basic auth: .../cdp-proxy-api/... with ATLAS_USER/ATLAS_PASS."
+            ),
         )
 
     return _check(
@@ -269,6 +273,8 @@ def diagnose_atlas_connectivity(
     active_session = session or AtlasAuthFactory(
         user=config.atlas_user,
         password=config.atlas_password,
+        knox_token=config.knox_token,
+        knox_cookie=config.knox_cookie,
         verify=config.build_verify(),
     ).build_session()
 

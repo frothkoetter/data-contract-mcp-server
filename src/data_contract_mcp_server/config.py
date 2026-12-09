@@ -15,12 +15,16 @@ load_dotenv(_project_root / ".env")
 @dataclass
 class ServerConfig:
     # Atlas via Knox — full CDP gateway URL including the Atlas API path
-    # Example: ATLAS_GATEWAY_URL=https://<host>/<topology>/cdp-proxy-api/atlas/api/atlas/
+    # Examples:
+    #   cdp-proxy-api:  .../cdp-proxy-api/atlas/api/atlas/
+    #   cdp-proxy-token: .../cdp-proxy-token/atlas/api/atlas/
     atlas_gateway_url: str = os.getenv("ATLAS_GATEWAY_URL", "")
 
-    # Auth — Basic Auth (Knox proxies credentials through)
+    # Auth — Knox JWT (token topology) or Basic Auth
     atlas_user: Optional[str] = os.getenv("ATLAS_USER")
     atlas_password: Optional[str] = os.getenv("ATLAS_PASS")
+    knox_token: Optional[str] = os.getenv("KNOX_TOKEN")
+    knox_cookie: Optional[str] = os.getenv("KNOX_COOKIE")
 
     # TLS/HTTP
     verify_ssl_env: str = os.getenv("ATLAS_VERIFY_SSL", "true").lower()

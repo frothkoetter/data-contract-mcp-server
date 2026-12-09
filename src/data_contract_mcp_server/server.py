@@ -52,6 +52,8 @@ def build_client(config: ServerConfig) -> AtlasClient:
     auth = AtlasAuthFactory(
         user=config.atlas_user,
         password=config.atlas_password,
+        knox_token=config.knox_token,
+        knox_cookie=config.knox_cookie,
         verify=verify,
     )
     session = auth.build_session()
@@ -493,7 +495,7 @@ def create_server(atlas: AtlasClient) -> MCPApp:
         Common CDP types include: hive_table, hive_column, hive_db, hdfs_path,
         kafka_topic, hbase_table, spark_process, impala_column_lineage, etc.
         """
-        headers = atlas.list_type_names(type_category="ENTITY")
+        headers = atlas.list_type_names(type_category="entity")
         return _redact(headers)
 
     @app.tool()
@@ -503,8 +505,15 @@ def create_server(atlas: AtlasClient) -> MCPApp:
         Classifications include built-in types like PII, Sensitive, Confidential,
         plus any custom tags defined in your environment.
         """
-        headers = atlas.list_type_names(type_category="CLASSIFICATION")
-        return _redact(headers)
+        headers = atlas.list_type_names(type_category="classification")
+        names = atlas.summarize_classification_type_headers(headers)
+        return _redact(
+            {
+                "count": len(names),
+                "classificationTypes": names,
+                "headers": headers,
+            }
+        )
 
     @app.tool()
     async def get_entity_type_definition(type_name: str) -> Dict[str, Any]:

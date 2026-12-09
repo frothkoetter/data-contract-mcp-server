@@ -122,6 +122,9 @@ class AtlasClient:
         limit: int = 25,
         offset: int = 0,
         exclude_deleted: bool = True,
+        marker: Optional[str] = None,
+        sort_by: Optional[str] = None,
+        sort_order: Optional[str] = None,
     ) -> Dict[str, Any]:
         params: Dict[str, Any] = {
             "query": query,
@@ -133,6 +136,12 @@ class AtlasClient:
             params["typeName"] = type_name
         if classification:
             params["classification"] = classification
+        if marker:
+            params["marker"] = marker
+        if sort_by:
+            params["sortBy"] = sort_by
+        if sort_order:
+            params["sortOrder"] = sort_order
         return self._get("search/basic", params=params)
 
     def search_fulltext(
@@ -340,11 +349,24 @@ class AtlasClient:
         return self._get(f"entity/guid/{guid}/labels")
 
     def get_entity_audit(
-        self, guid: str, count: int = 100, start_key: Optional[str] = None
+        self,
+        guid: str,
+        count: int = 100,
+        offset: int = -1,
+        start_key: Optional[str] = None,
+        audit_action: Optional[str] = None,
+        sort_by: Optional[str] = None,
+        sort_order: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        params: Dict[str, Any] = {"count": count}
+        params: Dict[str, Any] = {"count": count, "offset": offset}
         if start_key:
             params["startKey"] = start_key
+        if audit_action:
+            params["auditAction"] = audit_action
+        if sort_by:
+            params["sortBy"] = sort_by
+        if sort_order:
+            params["sortOrder"] = sort_order
         return self._get(f"entity/{guid}/audit", params=params)
 
     def get_entity_header(self, guid: str) -> Dict[str, Any]:
@@ -447,11 +469,39 @@ class AtlasClient:
     def get_type_def_by_name(self, type_name: str) -> Dict[str, Any]:
         return self._get(f"types/typedef/name/{type_name}")
 
-    def list_type_names(self, type_category: Optional[str] = None) -> Dict[str, Any]:
-        params = {}
+    def list_type_names(self, type_category: Optional[str] = None) -> Any:
+        params: Dict[str, Any] = {}
         if type_category:
-            params["type"] = type_category
+            # Atlas expects lowercase category, e.g. classification, entity (see TypesREST).
+            params["type"] = type_category.lower()
         return self._get("types/typedefs/headers", params=params or None)
+
+    def summarize_classification_type_headers(self, headers: Any) -> List[str]:
+        """Extract classification type names from typedef header list (array or wrapped object)."""
+        rows: List[Dict[str, Any]]
+        if isinstance(headers, list):
+            rows = headers
+        elif isinstance(headers, dict):
+            for key in ("list", "AtlasTypeDefHeader", "classificationDefs", "entityDefs"):
+                value = headers.get(key)
+                if isinstance(value, list):
+                    rows = value
+                    break
+            else:
+                rows = []
+        else:
+            rows = []
+        names: List[str] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            category = (row.get("category") or "").upper()
+            if category and category != "CLASSIFICATION":
+                continue
+            name = row.get("name")
+            if name:
+                names.append(name)
+        return sorted(set(names))
 
     # ── Glossary ───────────────────────────────────────────────────────────
 
